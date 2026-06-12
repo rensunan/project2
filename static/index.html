@@ -1,0 +1,389 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🔥 限时秒杀 - 高并发实战</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, "Microsoft YaHei", sans-serif;
+            background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+            color: #fff; min-height: 100vh;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .container {
+            text-align: center; max-width: 520px; width: 90%;
+            background: rgba(255,255,255,0.05);
+            border-radius: 24px; padding: 40px 30px;
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255,255,255,0.1);
+            box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+        }
+        .title {
+            font-size: 2.2em; font-weight: 900;
+            background: linear-gradient(90deg, #ff6a00, #ee0979);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            margin-bottom: 8px;
+        }
+        .subtitle { color: #a0a0c0; font-size: 0.9em; margin-bottom: 25px; }
+        .stock-box {
+            background: rgba(255,255,255,0.08); border-radius: 16px;
+            padding: 20px; margin: 20px 0;
+        }
+        .stock-label { font-size: 0.85em; color: #8888bb; margin-bottom: 6px; }
+        .stock-num { font-size: 3.2em; font-weight: 900; color: #00e5ff; transition: color 0.3s; }
+        .stock-num.urgent { color: #ff5050; animation: pulse 0.5s infinite; }
+        @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+        .stock-total { color: #6666aa; font-size: 0.85em; }
+        .stock-bar {
+            height: 8px; background: rgba(255,255,255,0.1);
+            border-radius: 4px; margin-top: 12px; overflow: hidden;
+        }
+        .stock-bar-fill {
+            height: 100%; background: linear-gradient(90deg, #00e5ff, #00b0ff);
+            border-radius: 4px; transition: width 0.15s;
+        }
+        .stock-bar-fill.urgent {
+            background: linear-gradient(90deg, #ff5050, #ee0979);
+        }
+        .timer-box { margin: 25px 0; }
+        .timer-label { color: #ff6a00; font-weight: 700; font-size: 0.95em; margin-bottom: 8px; }
+        .timer {
+            font-size: 3.5em; font-weight: 900; letter-spacing: 4px;
+            color: #ff6a00; font-variant-numeric: tabular-nums;
+            text-shadow: 0 0 30px rgba(255,106,0,0.5);
+        }
+        .user-input {
+            width: 100%; padding: 14px 18px; border-radius: 12px;
+            border: 2px solid rgba(255,255,255,0.15);
+            background: rgba(255,255,255,0.06); color: #fff;
+            font-size: 1em; outline: none; margin: 15px 0;
+            transition: border 0.3s;
+        }
+        .user-input:focus { border-color: #ee0979; }
+        .btn {
+            width: 100%; padding: 16px; border-radius: 14px;
+            border: none; font-size: 1.2em; font-weight: 800;
+            cursor: pointer; transition: all 0.3s;
+            letter-spacing: 2px; margin-top: 10px;
+        }
+        .btn-buy {
+            background: linear-gradient(135deg, #ff6a00, #ee0979);
+            color: #fff; box-shadow: 0 8px 30px rgba(238,9,121,0.4);
+        }
+        .btn-buy:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 12px 40px rgba(238,9,121,0.6);
+        }
+        .btn-buy:disabled {
+            background: #444; cursor: not-allowed; opacity: 0.5;
+            box-shadow: none;
+        }
+        .btn-reset {
+            background: linear-gradient(135deg, #00b0ff, #00e5ff);
+            color: #111; box-shadow: 0 8px 30px rgba(0,176,255,0.3);
+            display: none;
+        }
+        .btn-reset:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 12px 40px rgba(0,176,255,0.5);
+        }
+        .result-box {
+            margin-top: 18px; padding: 14px; border-radius: 12px;
+            font-weight: 700; font-size: 1em; display: none;
+        }
+        .result-success { display: block; background: rgba(0,229,255,0.15); color: #00e5ff; border: 1px solid rgba(0,229,255,0.3); }
+        .result-fail { display: block; background: rgba(255,80,80,0.15); color: #ff5050; border: 1px solid rgba(255,80,80,0.3); }
+        .stats {
+            display: flex; justify-content: space-around; margin-top: 20px;
+            padding-top: 16px; border-top: 1px solid rgba(255,255,255,0.1);
+        }
+        .stat-val { font-size: 1.5em; font-weight: 800; color: #00e5ff; }
+        .stat-label { font-size: 0.75em; color: #8888bb; }
+        .live-feed {
+            max-height: 140px; overflow-y: auto; margin-top: 15px;
+            text-align: left; font-size: 0.8em; color: #8888bb;
+            padding: 0 5px;
+        }
+        .live-feed::-webkit-scrollbar { width: 3px; }
+        .live-feed::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: 2px; }
+        .feed-item {
+            padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,0.05);
+            animation: fadeIn 0.3s;
+        }
+        @keyframes fadeIn { from {opacity:0;transform:translateY(-5px)} to {opacity:1;transform:translateY(0)} }
+        .feed-success { color: #00e5ff; }
+        .feed-fail { color: #ff5050; }
+        .feed-time { color: #6666aa; font-size: 0.85em; margin-right: 6px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="title">⚡ 限时秒杀</div>
+        <div class="subtitle">100人在线抢购 · 手慢无！</div>
+
+        <div class="stock-box">
+            <div class="stock-label">🔥 剩余库存</div>
+            <div class="stock-num" id="stockNum">--</div>
+            <div class="stock-total">/ <span id="stockTotal">--</span> 件</div>
+            <div class="stock-bar">
+                <div class="stock-bar-fill" id="stockBar" style="width: 100%"></div>
+            </div>
+        </div>
+
+        <div class="timer-box">
+            <div class="timer-label" id="timerLabel">⏱ 距离秒杀开始</div>
+            <div class="timer" id="timer">00:00:10</div>
+        </div>
+
+        <input
+            class="user-input"
+            id="userId"
+            type="text"
+            placeholder="输入你的用户名"
+            autocomplete="off"
+        />
+
+        <button class="btn btn-buy" id="btnBuy" onclick="doSeckill()">
+            ⚡ 立即抢购
+        </button>
+        <button class="btn btn-reset" id="btnReset" onclick="resetSeckill()">
+            🔄 新一轮秒杀
+        </button>
+
+        <div class="result-box" id="result"></div>
+
+        <div class="live-feed" id="liveFeed">
+            <div style="color:#4444aa;text-align:center;">等待秒杀开始...</div>
+        </div>
+
+        <div class="stats">
+            <div>
+                <div class="stat-val" id="orderCount">0</div>
+                <div class="stat-label">已抢购</div>
+            </div>
+            <div>
+                <div class="stat-val" id="onlineCount">0</div>
+                <div class="stat-label">在线抢购</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API = '';
+        const SECKILL_DURATION = 10;
+        const VIRTUAL_USERS = 80;
+        const VIRTUAL_DELAY_MIN = 100;
+        const VIRTUAL_DELAY_MAX = 800;
+
+        let seckillEnd = null;
+        let lastOrderCount = 0;
+        let myUserId = null;
+        let virtualRunning = false;
+        let virtualCount = 0;
+        let timerInterval = null;
+        let stockInterval = null;
+        let orderInterval = null;
+
+        const names = ['小明','小红','阿强','老王','小李','张大炮','赵铁柱','刘一手','孙二娘','周星星',
+            '吴用','郑屠','钱多多','陈浩南','林黛玉','黄药师','欧阳锋','段誉','杨过','韦小宝',
+            '令狐冲','任盈盈','张无忌','赵敏','周芷若','郭靖','黄蓉','乔峰','虚竹','扫地僧',
+            '风清扬','灭绝师太','张三丰','独孤求败','东方不败','楚留香','陆小凤','花满楼','西门吹雪','叶孤城',
+            '李白','杜甫','曹操','刘备','关羽','张飞','赵云','马超','诸葛亮','司马懿'];
+
+        function randomName() {
+            return names[Math.floor(Math.random() * names.length)] + Math.floor(Math.random() * 9999);
+        }
+
+        async function resetSeckill() {
+            stopVirtualUsers();
+            try {
+                await fetch(API + '/api/reset', { method: 'POST' });
+            } catch(e) {}
+            initRound();
+        }
+
+        function initRound() {
+            seckillEnd = new Date(Date.now() + SECKILL_DURATION * 1000);
+            document.getElementById('timerLabel').textContent = '⏱ 秒杀进行中';
+            document.getElementById('btnBuy').disabled = false;
+            document.getElementById('btnBuy').textContent = '⚡ 立即抢购';
+            document.getElementById('btnReset').style.display = 'none';
+            document.getElementById('result').className = 'result-box';
+            document.getElementById('stockNum').classList.remove('urgent');
+            document.getElementById('stockBar').classList.remove('urgent');
+            virtualCount = 0;
+            updateStock();
+            updateOrderCount();
+            startVirtualUsers();
+        }
+
+        async function updateStock() {
+            try {
+                const r = await fetch(API + '/api/stock');
+                const d = await r.json();
+                document.getElementById('stockNum').textContent = d.stock;
+                document.getElementById('stockTotal').textContent = d.total;
+                const pct = d.total > 0 ? (d.stock / d.total * 100) : 0;
+                const bar = document.getElementById('stockBar');
+                const num = document.getElementById('stockNum');
+                bar.style.width = pct + '%';
+                if (d.stock <= 10) {
+                    num.classList.add('urgent');
+                    bar.classList.add('urgent');
+                } else {
+                    num.classList.remove('urgent');
+                    bar.classList.remove('urgent');
+                }
+                if (d.stock <= 0) {
+                    document.getElementById('btnBuy').disabled = true;
+                    document.getElementById('btnBuy').textContent = '已售罄';
+                }
+            } catch(e) {}
+        }
+
+        async function updateOrderCount() {
+            try {
+                const r = await fetch(API + '/api/order/count');
+                const d = await r.json();
+                document.getElementById('orderCount').textContent = d.count;
+                document.getElementById('onlineCount').textContent =
+                    Math.max(0, VIRTUAL_USERS + 1 - virtualCount);
+                lastOrderCount = d.count;
+            } catch(e) {}
+        }
+
+        function updateTimer() {
+            if (!seckillEnd) return;
+            const now = Date.now();
+            const remain = Math.max(0, Math.floor((seckillEnd - now) / 1000));
+            const s = String(remain % 60).padStart(2, '0');
+            document.getElementById('timer').textContent = '00:00:' + s;
+            if (remain <= 0) {
+                document.getElementById('btnBuy').disabled = true;
+                document.getElementById('btnBuy').textContent = '秒杀已结束';
+                document.getElementById('timerLabel').textContent = '⏱ 秒杀已结束';
+                document.getElementById('btnReset').style.display = 'block';
+                stopVirtualUsers();
+            }
+        }
+
+        function addFeed(msg, success) {
+            const feed = document.getElementById('liveFeed');
+            const now = new Date();
+            const time = now.getHours().toString().padStart(2,'0') + ':' +
+                         now.getMinutes().toString().padStart(2,'0') + ':' +
+                         now.getSeconds().toString().padStart(2,'0');
+            const cls = success ? 'feed-success' : 'feed-fail';
+            feed.innerHTML = `<div class="feed-item"><span class="feed-time">${time}</span><span class="${cls}">${msg}</span></div>` + feed.innerHTML;
+            if (feed.children.length > 100) feed.lastChild.remove();
+        }
+
+        async function virtualSeckill() {
+            if (!virtualRunning) return;
+            const stockEl = document.getElementById('stockNum');
+            const curStock = parseInt(stockEl.textContent) || 0;
+            if (curStock <= 0) {
+                updateTimer();
+                return;
+            }
+
+            virtualCount++;
+            const name = randomName();
+            try {
+                const r = await fetch(API + '/api/seckill', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ user_id: 'virt_' + name + '_' + virtualCount }),
+                });
+                const d = await r.json();
+                if (d.success) {
+                    addFeed(name + ' 抢购成功！剩余' + d.remaining_stock + '件', true);
+                }
+            } catch(e) {}
+
+            updateStock();
+            updateOrderCount();
+
+            if (virtualRunning) {
+                const delay = VIRTUAL_DELAY_MIN + Math.random() * (VIRTUAL_DELAY_MAX - VIRTUAL_DELAY_MIN);
+                setTimeout(virtualSeckill, delay);
+            }
+        }
+
+        function startVirtualUsers() {
+            if (virtualRunning) return;
+            virtualRunning = true;
+            virtualCount = 0;
+            document.getElementById('liveFeed').innerHTML = '';
+            addFeed('系统', '秒杀开始！' + VIRTUAL_USERS + '人正在抢购...', true);
+            for (let i = 0; i < Math.min(VIRTUAL_USERS, 30); i++) {
+                setTimeout(virtualSeckill, Math.random() * 500);
+            }
+        }
+
+        function stopVirtualUsers() {
+            virtualRunning = false;
+            document.getElementById('onlineCount').textContent = '0';
+        }
+
+        async function doSeckill() {
+            const userId = document.getElementById('userId').value.trim();
+            if (!userId) {
+                showResult('请输入用户名', false);
+                return;
+            }
+            if (!seckillEnd || Date.now() >= seckillEnd) {
+                showResult('秒杀已结束，点下方按钮开始新一轮', false);
+                return;
+            }
+            myUserId = userId;
+            const btn = document.getElementById('btnBuy');
+            btn.disabled = true;
+            btn.textContent = '抢购中...';
+            const start = performance.now();
+            try {
+                const r = await fetch(API + '/api/seckill', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ user_id: userId }),
+                });
+                const d = await r.json();
+                const elapsed = Math.round(performance.now() - start);
+                if (d.success) {
+                    showResult('🎉 ' + d.msg + ' (' + elapsed + 'ms)', true);
+                    addFeed('【你】' + userId, '抢购成功！(' + elapsed + 'ms)', true);
+                } else {
+                    showResult('😔 ' + d.msg + ' (' + elapsed + 'ms)', false);
+                    addFeed('【你】' + userId, d.msg, false);
+                }
+                updateStock();
+                updateOrderCount();
+            } catch(e) {
+                showResult('网络错误，请重试', false);
+            }
+            btn.disabled = false;
+            btn.textContent = '⚡ 立即抢购';
+        }
+
+        function showResult(msg, success) {
+            const el = document.getElementById('result');
+            el.textContent = msg;
+            el.className = 'result-box ' + (success ? 'result-success' : 'result-fail');
+            setTimeout(() => { el.className = 'result-box'; }, 3000);
+        }
+
+        // ====== 初始化：页面加载时自动重置 ======
+        async function init() {
+            await fetch(API + '/api/reset', { method: 'POST' });
+            initRound();
+            timerInterval = setInterval(updateTimer, 200);
+            stockInterval = setInterval(updateStock, 800);
+            orderInterval = setInterval(updateOrderCount, 1000);
+        }
+
+        init();
+    </script>
+</body>
+</html>

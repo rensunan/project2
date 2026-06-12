@@ -1,0 +1,35 @@
+﻿# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# Redis
+redis/dump.rdb
+dump.rdb
+redis/*.pdb
+
+# Database
+*.db
+
+# Logs
+*.log
+
+# Test outputs
+test_output.txt
+test_result.txt
+test_r.txt
+
+# Archives
+redis.zip
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Doc files in redis folder
+redis/*.docx
+redis/*.dll
